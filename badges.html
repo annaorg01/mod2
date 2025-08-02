@@ -1,0 +1,281 @@
+<!DOCTYPE html>
+<html lang="he" dir="rtl">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>דשבורד ניהול אשפה - מודיעין</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/chartjs-adapter-date-fns"></script>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <link href="https://fonts.googleapis.com/css2?family=Rubik:wght@400;500;600;700&display=swap" rel="stylesheet">
+    
+    <style>
+        body {
+            font-family: 'Rubik', sans-serif;
+        }
+        .sidebar-link.active {
+            background-color: #3b82f6;
+            color: white;
+        }
+        .modal-backdrop {
+            background-color: rgba(0, 0, 0, 0.5);
+        }
+        /* Ensure the section containing the iframe and the iframe itself take up full height */
+        #vehicles-section, #vehicles-iframe {
+            height: calc(100vh - 10rem); /* Adjust height based on header/padding */
+            width: 100%;
+        }
+    </style>
+</head>
+<body class="bg-gray-100">
+
+    <div class="flex h-screen">
+        <aside class="w-64 bg-gray-800 text-white flex flex-col p-4">
+            <h1 class="text-2xl font-bold mb-8 text-center">תפריט ניווט</h1>
+            <nav class="flex flex-col space-y-2">
+                <a href="#" id="nav-overview" class="sidebar-link active text-lg py-2 px-4 rounded-lg hover:bg-gray-700">סקירה כללית</a>
+                <a href="#" id="nav-neighborhood" class="sidebar-link text-lg py-2 px-4 rounded-lg hover:bg-gray-700">ניתוח שכונתי</a>
+                <a href="#" id="nav-weighing" class="sidebar-link text-lg py-2 px-4 rounded-lg hover:bg-gray-700">נתוני שקילות</a>
+                <a href="#" id="nav-vehicles" class="sidebar-link text-lg py-2 px-4 rounded-lg hover:bg-gray-700">מעקב רכבים</a>
+            </nav>
+        </aside>
+
+        <main class="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto">
+            <h1 class="text-xl sm:text-2xl md:text-3xl font-bold text-gray-800 mb-4 text-center">לוח מחוונים (דשבורד) - ניהול אשפה מודיעין</h1>
+
+            <div id="fileUploaderContainer" class="bg-white p-4 rounded-lg shadow-md mb-6">
+                <h2 class="text-lg font-semibold text-gray-700">העלאת קובץ נתונים</h2>
+                <input type="file" id="fileUploader" accept=".xlsx, .xls" class="mt-2 block w-full text-sm text-gray-500 file:ml-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-sm file:font-semibold file:bg-blue-50 file:text-blue-700 hover:file:bg-blue-100"/>
+                <div id="statusMessage" class="mt-2 text-sm text-gray-500"></div>
+            </div>
+
+            <div id="dashboard-content">
+                <section id="overview-section" class="dashboard-section">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-blue-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19 11H5m14 0a2 2 0 012 2v6a2 2 0 01-2 2H5a2 2 0 01-2-2v-6a2 2 0 012-2m14 0V9a2 2 0 00-2-2M5 11V9a2 2 0 012-2m0 0V5a2 2 0 012-2h6a2 2 0 012 2v2M7 7h10" /></svg></div><div><p class="text-sm text-gray-500">סך הכל מיכלים</p><p id="kpi-total-bins" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-green-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a3.001 3.001 0 015.644 0M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div><p class="text-sm text-gray-500">סה"כ תלונות</p><p id="kpi-total-complaints" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-red-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z" /></svg></div><div><p class="text-sm text-gray-500">מיכלים הדורשים טיפול</p><p id="kpi-bins-attention" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                    </div>
+                    <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                        <div class="bg-white p-4 rounded-lg shadow-md flex flex-col"><h3 class="text-lg font-semibold text-gray-700 mb-2">התפלגות מפלסי מיכלים (%)</h3><div class="relative h-80 w-full"><canvas id="fillLevelChart"></canvas></div></div>
+                        <div class="bg-white p-4 rounded-lg shadow-md flex flex-col"><h3 class="text-lg font-semibold text-gray-700 mb-2">תלונות תושבים לפי סוג</h3><div class="relative h-80 w-full"><canvas id="complaintsChart"></canvas></div></div>
+                    </div>
+                    <div class="mt-6 bg-white p-4 rounded-lg shadow-md"><h3 class="text-lg font-semibold text-gray-700 mb-2">תובנות AI</h3><button id="get-insights-overview" class="px-4 py-2 bg-indigo-600 text-white font-semibold rounded-lg shadow-md hover:bg-indigo-700 focus:outline-none focus:ring-2 focus:ring-indigo-500 focus:ring-opacity-75">קבלת תובנות AI</button></div>
+                </section>
+
+                <section id="neighborhood-section" class="dashboard-section hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-purple-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-purple-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17.657 16.657L13.414 20.9a1.998 1.998 0 01-2.827 0l-4.244-4.243a8 8 0 1111.314 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M15 11a3 3 0 11-6 0 3 3 0 016 0z" /></svg></div><div><p class="text-sm text-gray-500">מספר שכונות</p><p id="kpi-total-neighborhoods" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-yellow-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 10V3L4 14h7v7l9-11h-7z" /></svg></div><div><p class="text-sm text-gray-500">סה"כ משקל שנאסף (ק"ג)</p><p id="kpi-total-weight" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                          <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-indigo-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-indigo-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path d="M9 17a2 2 0 11-4 0 2 2 0 014 0zM19 17a2 2 0 11-4 0 2 2 0 014 0z" /><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M13 16V6a1 1 0 00-1-1H4a1 1 0 00-1 1v10l2 2h8a1 1 0 001-1z" /></svg></div><div><p class="text-sm text-gray-500">סה"כ רכבים</p><p id="kpi-total-vehicles" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                    </div>
+                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                          <div class="bg-white p-4 rounded-lg shadow-md flex flex-col"><h3 class="text-lg font-semibold text-gray-700 mb-2">איסוף רגיל מול מיחזור בשכונה</h3><div class="relative h-80 w-full"><canvas id="collectionsVsRecyclingChart"></canvas></div></div>
+                          <div class="bg-white p-4 rounded-lg shadow-md flex flex-col"><h3 class="text-lg font-semibold text-gray-700 mb-2">סה"כ משקל (נטו) ע"י רכב</h3><div class="relative h-80 w-full"><canvas id="weightByVehicleChart"></canvas></div></div>
+                    </div>
+                    <div class="mt-6 bg-white p-4 rounded-lg shadow-md"><h3 class="text-lg font-semibold text-gray-700 mb-2">תובנות מרכזיות</h3><ul class="list-disc list-inside text-gray-600 space-y-2"><li><strong>פוטנציאל לשיפור המיחזור:</strong> בשכונת "הנביאים" נרשמת כמות איסופים רגילים גבוהה משמעותית ביחס לכמות מיכלי המיחזור. מומלץ לבחון הוספת עמדות מיחזור נוספות באזור זה.</li><li><strong>יעילות תפעולית:</strong> רכבים עם מספרי רישוי 13809002 ו-31089501 נושאים במרבית נטל איסוף הפסולת (לפי משקל). יש לוודא תקינותם ותחזוקתם בראש סדר עדיפויות.</li><li><strong>איזון חיובי:</strong> שכונת "הכרמים" מציגה איזון טוב בין כמות איסופי האשפה הרגילה לבין תשתית המיחזור הקיימת. ניתן להשתמש בה כמודל לשכונות אחרות.</li></ul></div>
+                </section>
+                
+                <section id="weighing-section" class="dashboard-section hidden">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4 mb-6">
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-green-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-green-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M3 6l3 1m0 0l-3 9a5.002 5.002 0 006.001 0M6 7l3 9M6 7l6-2m6 2l3-1m-3 1l-3 9a5.002 5.002 0 006.001 0M18 7l3 9m-3-9l-6-2m0-2v2m0 16V5m0 16H9m3 0h3" /></svg></div><div><p class="text-sm text-gray-500">סה"כ משקל (נטו)</p><p id="kpi-shkila-total-weight" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-blue-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-blue-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01" /></svg></div><div><p class="text-sm text-gray-500">מספר שקילות</p><p id="kpi-shkila-count" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                        <div class="bg-white p-4 rounded-lg shadow-md flex items-center"><div class="bg-yellow-100 p-3 rounded-full ml-4"><svg xmlns="http://www.w3.org/2000/svg" class="h-6 w-6 text-yellow-600" fill="none" viewBox="0 0 24 24" stroke="currentColor"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M14 10l-2 1m0 0l-2-1m2 1v2.5M20 7l-2 1m2-1l-2-1m2 1v2.5M14 4l-2-1-2 1M4 7l2 1M4 7l2-1M4 7v2.5M12 21l-2-1m2 1l2-1m-2 1v-2.5M6 18l-2-1v-2.5M18 18l2-1v-2.5" /></svg></div><div><p class="text-sm text-gray-500">משקל ממוצע לשקילה (ק"ג)</p><p id="kpi-shkila-avg-weight" class="text-2xl font-bold text-gray-800">0</p></div></div>
+                    </div>
+                     <div class="grid grid-cols-1 lg:grid-cols-2 gap-6">
+                          <div class="bg-white p-4 rounded-lg shadow-md flex flex-col"><h3 class="text-lg font-semibold text-gray-700 mb-2">משקל לפי סוג חומר</h3><div class="relative h-80 w-full"><canvas id="weightByMaterialChart"></canvas></div></div>
+                          <div class="bg-white p-4 rounded-lg shadow-md flex flex-col"><h3 class="text-lg font-semibold text-gray-700 mb-2">משקל לאורך זמן</h3><div class="relative h-80 w-full"><canvas id="weightOverTimeChart"></canvas></div></div>
+                    </div>
+                </section>
+
+                <section id="vehicles-section" class="dashboard-section hidden">
+                    <iframe id="vehicles-iframe" src="events-daily.html" class="border-0" title="Daily Events"></iframe>
+                </section>
+            </div>
+        </main>
+    </div>
+
+    <div id="ai-modal" class="fixed inset-0 z-50 items-center justify-center hidden"><div class="modal-backdrop fixed inset-0"></div><div class="bg-white rounded-lg shadow-xl m-4 sm:max-w-xl sm:w-full z-10"><div class="p-6"><div class="flex justify-between items-center"><h3 class="text-2xl font-semibold text-gray-800">תובנות AI</h3><button id="close-modal-btn" class="text-gray-400 hover:text-gray-600">&times;</button></div><div id="modal-content" class="mt-4 text-gray-600"><div id="modal-loader" class="flex justify-center items-center h-32"><div class="animate-spin rounded-full h-16 w-16 border-t-2 border-b-2 border-blue-500"></div></div><p id="modal-text"></p></div></div></div></div>
+
+    <div class="fixed bottom-4 left-4 z-50">
+        <div class="bg-gray-900 text-white text-xs font-semibold px-3 py-1 rounded-full">
+            Made With Code-Cal
+        </div>
+    </div>
+
+    <script>
+        let chartInstances = {};
+        let allData = {};
+
+        const destroyCharts = () => {
+            Object.values(chartInstances).forEach(chart => chart?.destroy());
+            chartInstances = {};
+        };
+
+        const updateKpiCards = () => {
+            // Overview KPIs
+            document.getElementById('kpi-total-bins').textContent = new Set(allData.bins.map(b => b.bin_id)).size.toLocaleString();
+            document.getElementById('kpi-total-complaints').textContent = allData.complaints.length.toLocaleString();
+            document.getElementById('kpi-bins-attention').textContent = allData.bins.filter(b => parseInt(b.fill_level_percent, 10) > 80).length.toLocaleString();
+            
+            // Neighborhood KPIs
+            const neighborhoods = new Set(allData.bins.map(b => b.bin_neighbourhood).concat(allData.recycling.map(r => r.RecycleBinNeighborhood)).filter(Boolean));
+            document.getElementById('kpi-total-neighborhoods').textContent = neighborhoods.size.toLocaleString();
+            document.getElementById('kpi-total-vehicles').textContent = new Set(allData.carHistory.map(c => c.CarPlate)).size.toLocaleString();
+            
+            // Weighing KPIs
+            const shkilaCount = allData.shkila.length;
+            const totalWeight = allData.shkila.reduce((sum, r) => sum + (parseFloat(r.neto) || 0), 0);
+            document.getElementById('kpi-total-weight').textContent = Math.round(totalWeight).toLocaleString();
+            document.getElementById('kpi-shkila-total-weight').textContent = Math.round(totalWeight).toLocaleString();
+            document.getElementById('kpi-shkila-count').textContent = shkilaCount.toLocaleString();
+            document.getElementById('kpi-shkila-avg-weight').textContent = shkilaCount > 0 ? Math.round(totalWeight / shkilaCount).toLocaleString() : 0;
+        };
+
+        const renderAnalyticsCharts = () => {
+             try {
+                const { bins, complaints, recycling, shkila } = allData;
+                // Overview Charts
+                const fillLevelData = { '0-20%': 0, '21-40%': 0, '41-60%': 0, '61-80%': 0, '81-100%': 0 };
+                bins.forEach(bin => {
+                    const fillPercent = parseInt(bin.fill_level_percent, 10);
+                    if (!isNaN(fillPercent)) {
+                        if (fillPercent <= 20) fillLevelData['0-20%']++; else if (fillPercent <= 40) fillLevelData['21-40%']++; else if (fillPercent <= 60) fillLevelData['41-60%']++; else if (fillPercent <= 80) fillLevelData['61-80%']++; else fillLevelData['81-100%']++;
+                    }
+                });
+                chartInstances.fillLevelChart = new Chart(document.getElementById('fillLevelChart').getContext('2d'), { type: 'pie', data: { labels: Object.keys(fillLevelData), datasets: [{ label: 'אחוז מילוי', data: Object.values(fillLevelData), backgroundColor: ['#4CAF50', '#8BC34A', '#FFC107', '#FF9800', '#F44336'] }] }, options: { responsive: true, maintainAspectRatio: false, plugins: { legend: { position: 'top' } } } });
+
+                const complaintsByType = {};
+                complaints.forEach(c => { if (c.TEURNOSE) complaintsByType[c.TEURNOSE] = (complaintsByType[c.TEURNOSE] || 0) + 1; });
+                chartInstances.complaintsChart = new Chart(document.getElementById('complaintsChart').getContext('2d'), { type: 'bar', data: { labels: Object.keys(complaintsByType), datasets: [{ label: 'מספר פניות', data: Object.values(complaintsByType), backgroundColor: '#36A2EB'}] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } } });
+            
+                // Neighborhood Charts
+                const neighborhoodData = {};
+                bins.forEach(b => { if (b.bin_neighbourhood) { if (!neighborhoodData[b.bin_neighbourhood]) neighborhoodData[b.bin_neighbourhood] = { c: 0, r: 0 }; neighborhoodData[b.bin_neighbourhood].c++; } });
+                recycling.forEach(b => { if (b.RecycleBinNeighborhood) { if (!neighborhoodData[b.RecycleBinNeighborhood]) neighborhoodData[b.RecycleBinNeighborhood] = { c: 0, r: 0 }; neighborhoodData[b.RecycleBinNeighborhood].r++; } });
+                const labels = Object.keys(neighborhoodData);
+                chartInstances.collectionsVsRecyclingChart = new Chart(document.getElementById('collectionsVsRecyclingChart').getContext('2d'), { type: 'bar', data: { labels, datasets: [ { label: 'איסופים רגילים', data: labels.map(l => neighborhoodData[l].c), backgroundColor: 'rgba(54, 162, 235, 0.6)' }, { label: 'מיכלי מיחזור', data: labels.map(l => neighborhoodData[l].r), backgroundColor: 'rgba(75, 192, 192, 0.6)' } ] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } } } });
+
+                const weightByVehicle = {};
+                shkila.forEach(r => { if (r.CarPlate && !isNaN(parseFloat(r.neto))) weightByVehicle[r.CarPlate] = (weightByVehicle[r.CarPlate] || 0) + parseFloat(r.neto); });
+                chartInstances.weightByVehicleChart = new Chart(document.getElementById('weightByVehicleChart').getContext('2d'), { type: 'bar', data: { labels: Object.keys(weightByVehicle), datasets: [{ label: 'משקל נטו (ק"ג)', data: Object.values(weightByVehicle), backgroundColor: 'rgba(255, 159, 64, 0.6)' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } } });
+
+                // Weighing Charts
+                const weightByMaterial = shkila.reduce((acc, r) => { const mat = r.mat || 'לא ידוע'; const w = parseFloat(r.neto) || 0; acc[mat] = (acc[mat] || 0) + w; return acc; }, {});
+                chartInstances.weightByMaterialChart = new Chart(document.getElementById('weightByMaterialChart').getContext('2d'), { type: 'bar', data: { labels: Object.keys(weightByMaterial), datasets: [{ label: 'סה"כ משקל (ק"ג)', data: Object.values(weightByMaterial), backgroundColor: 'rgba(153, 102, 255, 0.6)' }] }, options: { responsive: true, maintainAspectRatio: false, scales: { y: { beginAtZero: true } }, plugins: { legend: { display: false } } } });
+
+                const weightByDate = shkila.reduce((acc, r) => {
+                    if (r.ModiinShkilaFullTime instanceof Date && !isNaN(r.ModiinShkilaFullTime)) {
+                        const dateStr = r.ModiinShkilaFullTime.toISOString().split('T')[0];
+                        const w = parseFloat(r.neto) || 0;
+                        acc[dateStr] = (acc[dateStr] || 0) + w;
+                    }
+                    return acc;
+                }, {});
+                const sortedDates = Object.keys(weightByDate).sort((a, b) => new Date(a) - new Date(b));
+                chartInstances.weightOverTimeChart = new Chart(document.getElementById('weightOverTimeChart').getContext('2d'), { type: 'line', data: { labels: sortedDates, datasets: [{ label: 'סה"כ משקל (ק"ג)', data: sortedDates.map(d => weightByDate[d]), borderColor: 'rgba(255, 99, 132, 1)', backgroundColor: 'rgba(255, 99, 132, 0.2)', fill: true, tension: 0.1 }] }, options: { responsive: true, maintainAspectRatio: false, scales: { x: { type: 'time', time: { unit: 'day' } }, y: { beginAtZero: true } }, plugins: { legend: { display: false } } } });
+
+            } catch (e) { console.error("Error rendering analytics charts:", e); }
+        };
+        
+        // --- AI Insights Logic ---
+        const modal = document.getElementById('ai-modal');
+        const modalContent = document.getElementById('modal-text');
+        const modalLoader = document.getElementById('modal-loader');
+        function showModal() { modal.classList.remove('hidden'); modal.classList.add('flex'); modalContent.textContent = ''; modalLoader.style.display = 'flex'; }
+        function hideModal() { modal.classList.add('hidden'); modal.classList.remove('flex'); }
+        document.getElementById('close-modal-btn').addEventListener('click', hideModal);
+        modal.querySelector('.modal-backdrop').addEventListener('click', hideModal);
+        async function getAiInsights(section) {
+            showModal();
+            let prompt = "Please act as a data analyst for a municipal waste management department. Based on the following summary data for the city of Modi'in, provide 3-4 key insights in Hebrew. The insights should be concise and actionable. Provide the insights in a clear, bulleted list format in Hebrew.\n\n";
+            if (section === 'overview') {
+                const kpiData = { totalBins: document.getElementById('kpi-total-bins').textContent, totalComplaints: document.getElementById('kpi-total-complaints').textContent, binsRequiringAttention: document.getElementById('kpi-bins-attention').textContent };
+                const chartData = chartInstances.complaintsChart.data;
+                const topComplaints = chartData.labels.slice(0, 5).map((label, index) => `${label}: ${chartData.datasets[0].data[index]}`).join('\n');
+                prompt += `Data Summary:\n- Total Bins: ${kpiData.totalBins}\n- Total Complaints: ${kpiData.totalComplaints}\n- Bins Requiring Attention (>80% full): ${kpiData.binsRequiringAttention}\n\nTop 5 Complaint Types:\n${topComplaints}`;
+            }
+            try {
+                const apiKey = "AIzaSyD7he1t-eLRUPOjUvbSfImIBLhKelaoQbw";
+                const apiUrl = `https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash-preview-05-20:generateContent?key=${apiKey}`;
+                const payload = { contents: [{ parts: [{ text: prompt }] }] };
+                const response = await fetch(apiUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
+                if (!response.ok) throw new Error(`API call failed with status: ${response.status}`);
+                const result = await response.json();
+                const insights = result.candidates[0].content.parts[0].text;
+                modalLoader.style.display = 'none';
+                modalContent.innerHTML = insights.replace(/\*/g, '•').replace(/\n/g, '<br>');
+            } catch (error) {
+                console.error("Error fetching AI insights:", error);
+                modalLoader.style.display = 'none';
+                modalContent.textContent = 'שגיאה בקבלת תובנות. נסה שוב מאוחר יותר.';
+            }
+        }
+        document.getElementById('get-insights-overview').addEventListener('click', () => getAiInsights('overview'));
+        
+        // Navigation Logic
+        const navLinks = document.querySelectorAll('.sidebar-link');
+        const sections = document.querySelectorAll('.dashboard-section');
+        const fileUploaderContainer = document.getElementById('fileUploaderContainer');
+
+        navLinks.forEach(link => {
+            link.addEventListener('click', (e) => {
+                e.preventDefault();
+                navLinks.forEach(l => l.classList.remove('active'));
+                link.classList.add('active');
+                const targetId = link.id.replace('nav-', '') + '-section';
+                
+                sections.forEach(section => {
+                    section.id === targetId ? section.classList.remove('hidden') : section.classList.add('hidden');
+                });
+
+                if (link.id === 'nav-vehicles') {
+                    fileUploaderContainer.classList.add('hidden');
+                } else {
+                    fileUploaderContainer.classList.remove('hidden');
+                }
+            });
+        });
+
+        document.getElementById('fileUploader').addEventListener('change', (event) => {
+            const file = event.target.files[0];
+            if (!file) return;
+            const statusMessage = document.getElementById('statusMessage');
+            statusMessage.textContent = 'מעבד את הקובץ...';
+            statusMessage.style.color = 'gray';
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                try {
+                    const data = new Uint8Array(e.target.result);
+                    const workbook = XLSX.read(data, { type: 'array', cellDates: true });
+                    const required = { bins: 'qBiDatabinsInfoAndCollections', complaints: 'qBiDataPniotLastYearAshpa', recycling: 'qBiDataRecycleBin', shkila: 'qBiDataShkila', carHistory: 'qCarHistoryLastYearAshpa' };
+                    const missing = Object.values(required).filter(s => !workbook.SheetNames.includes(s));
+                    if (missing.length > 0) throw new Error(`חסרים הגיליונות: ${missing.join(', ')}`);
+
+                    allData.bins = XLSX.utils.sheet_to_json(workbook.Sheets[required.bins]);
+                    allData.complaints = XLSX.utils.sheet_to_json(workbook.Sheets[required.complaints]);
+                    allData.recycling = XLSX.utils.sheet_to_json(workbook.Sheets[required.recycling]);
+                    allData.shkila = XLSX.utils.sheet_to_json(workbook.Sheets[required.shkila]);
+                    allData.carHistory = XLSX.utils.sheet_to_json(workbook.Sheets[required.carHistory]);
+                    
+                    destroyCharts();
+                    updateKpiCards();
+                    renderAnalyticsCharts();
+
+                    statusMessage.textContent = `הקובץ "${file.name}" נטען בהצלחה.`;
+                    statusMessage.style.color = 'green';
+                } catch (error) {
+                    console.error("Error processing file:", error);
+                    statusMessage.textContent = `שגיאה: ${error.message}`;
+                    statusMessage.style.color = 'red';
+                    destroyCharts();
+                }
+            };
+            reader.onerror = () => { statusMessage.textContent = 'שגיאה בקריאת הקובץ.'; statusMessage.style.color = 'red'; };
+            reader.readAsArrayBuffer(file);
+        });
+    </script>
+
+</body>
+</html>

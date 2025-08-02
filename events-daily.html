@@ -1,0 +1,811 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Interactive Car Tracking Map</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/PapaParse/5.3.0/papaparse.min.js"></script>
+    <link rel="stylesheet" href="https://unpkg.com/leaflet@1.7.1/dist/leaflet.css" />
+    <script src="https://unpkg.com/leaflet@1.7.1/dist/leaflet.js"></script>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+        
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background: #1a1a2e;
+            color: white;
+            overflow: hidden;
+        }
+        
+        .main-container {
+            display: grid;
+            grid-template-columns: 350px 1fr;
+            height: 100vh;
+        }
+        
+        .sidebar {
+            background: linear-gradient(180deg, #16213e 0%, #0f172a 100%);
+            padding: 20px;
+            overflow-y: auto;
+            border-right: 1px solid #334155;
+            box-shadow: 2px 0 20px rgba(0,0,0,0.3);
+        }
+        
+        .map-container {
+            position: relative;
+            background: #0f172a;
+        }
+        
+        #map {
+            height: 100vh;
+            width: 100%;
+        }
+        
+        .header {
+            text-align: center;
+            margin-bottom: 25px;
+            padding-bottom: 20px;
+            border-bottom: 2px solid #334155;
+        }
+        
+        .header h1 {
+            font-size: 1.8em;
+            background: linear-gradient(135deg, #60a5fa, #a78bfa);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            margin-bottom: 5px;
+        }
+        
+        .upload-section {
+            background: rgba(59, 130, 246, 0.1);
+            border: 2px dashed #3b82f6;
+            border-radius: 12px;
+            padding: 20px;
+            text-align: center;
+            margin-bottom: 20px;
+            transition: all 0.3s ease;
+        }
+        
+        .upload-section:hover {
+            background: rgba(59, 130, 246, 0.2);
+            border-color: #60a5fa;
+        }
+        
+        .upload-btn {
+            background: linear-gradient(135deg, #3b82f6, #8b5cf6);
+            color: white;
+            padding: 12px 20px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            transition: transform 0.2s ease;
+        }
+        
+        .upload-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .control-section {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #334155;
+        }
+        
+        .control-section h3 {
+            color: #60a5fa;
+            font-size: 14px;
+            margin-bottom: 10px;
+            text-transform: uppercase;
+            letter-spacing: 0.5px;
+        }
+        
+        .control-group {
+            margin-bottom: 12px;
+        }
+        
+        .control-group label {
+            display: block;
+            font-size: 12px;
+            color: #cbd5e1;
+            margin-bottom: 5px;
+            font-weight: 500;
+        }
+        
+        .control-group select,
+        .control-group input {
+            width: 100%;
+            padding: 8px;
+            background: #1e293b;
+            border: 1px solid #475569;
+            border-radius: 6px;
+            color: white;
+            font-size: 12px;
+        }
+        
+        .control-group select:focus,
+        .control-group input:focus {
+            outline: none;
+            border-color: #3b82f6;
+        }
+        
+        .analyze-btn {
+            width: 100%;
+            background: linear-gradient(135deg, #10b981, #059669);
+            color: white;
+            padding: 12px;
+            border: none;
+            border-radius: 8px;
+            cursor: pointer;
+            font-size: 14px;
+            font-weight: 600;
+            margin: 15px 0;
+            transition: transform 0.2s ease;
+        }
+        
+        .analyze-btn:hover {
+            transform: translateY(-2px);
+        }
+        
+        .stats {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 12px;
+            padding: 15px;
+            margin-bottom: 15px;
+            border: 1px solid #334155;
+        }
+        
+        .stat-item {
+            display: flex;
+            justify-content: space-between;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .stat-label {
+            color: #cbd5e1;
+        }
+        
+        .stat-value {
+            color: #60a5fa;
+            font-weight: 600;
+        }
+        
+        .legend {
+            background: rgba(15, 23, 42, 0.8);
+            border-radius: 12px;
+            padding: 15px;
+            border: 1px solid #334155;
+        }
+        
+        .legend-item {
+            display: flex;
+            align-items: center;
+            margin-bottom: 8px;
+            font-size: 12px;
+        }
+        
+        .legend-color {
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            margin-right: 8px;
+        }
+        
+        .status {
+            padding: 10px;
+            border-radius: 8px;
+            margin: 10px 0;
+            font-size: 12px;
+        }
+        
+        .status.success {
+            background: rgba(16, 185, 129, 0.2);
+            border: 1px solid #10b981;
+            color: #34d399;
+        }
+        
+        .status.error {
+            background: rgba(239, 68, 68, 0.2);
+            border: 1px solid #ef4444;
+            color: #f87171;
+        }
+        
+        .status.info {
+            background: rgba(59, 130, 246, 0.2);
+            border: 1px solid #3b82f6;
+            color: #60a5fa;
+        }
+        
+        .map-controls {
+            position: absolute;
+            top: 20px;
+            right: 20px;
+            z-index: 1000;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+        }
+        
+        .map-btn {
+            background: rgba(15, 23, 42, 0.9);
+            color: white;
+            border: 1px solid #334155;
+            padding: 8px 12px;
+            border-radius: 6px;
+            cursor: pointer;
+            font-size: 12px;
+            transition: background 0.2s ease;
+        }
+        
+        .map-btn:hover {
+            background: rgba(59, 130, 246, 0.8);
+        }
+        
+        .loading {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background: rgba(15, 23, 42, 0.95);
+            padding: 30px;
+            border-radius: 12px;
+            text-align: center;
+            z-index: 2000;
+        }
+        
+        .spinner {
+            border: 3px solid #334155;
+            border-top: 3px solid #3b82f6;
+            border-radius: 50%;
+            width: 30px;
+            height: 30px;
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px;
+        }
+        
+        @keyframes spin {
+            0% { transform: rotate(0deg); }
+            100% { transform: rotate(360deg); }
+        }
+        
+        /* Custom Leaflet popup styles */
+        .leaflet-popup-content-wrapper {
+            background: rgba(15, 23, 42, 0.95);
+            color: white;
+            border-radius: 8px;
+        }
+        
+        .leaflet-popup-content {
+            margin: 12px;
+        }
+        
+        .leaflet-popup-tip {
+            background: rgba(15, 23, 42, 0.95);
+        }
+        
+        .popup-content {
+            font-size: 12px;
+        }
+        
+        .popup-content strong {
+            color: #60a5fa;
+        }
+        
+        input[type="file"] {
+            display: none;
+        }
+    </style>
+</head>
+<body>
+    <div class="main-container">
+        <div class="sidebar">
+            <div class="header">
+                <h1>🚗 Car Tracking Map</h1>
+                <p style="font-size: 12px; color: #cbd5e1;">Interactive GPS Data Visualization</p>
+            </div>
+            
+            <div class="upload-section">
+                <h3 style="margin-bottom: 10px; font-size: 14px;">Upload CSV Data</h3>
+                <input type="file" id="csvFile" accept=".csv" />
+                <button class="upload-btn" onclick="document.getElementById('csvFile').click()">
+                    📁 Choose File
+                </button>
+                <div id="fileInfo" style="margin-top: 10px; font-size: 11px; color: #94a3b8;"></div>
+            </div>
+            
+            <div class="control-section" id="controls" style="display: none;">
+                <h3>📊 Analysis Settings</h3>
+                <div class="control-group">
+                    <label for="latColumn">Latitude Column:</label>
+                    <select id="latColumn"></select>
+                </div>
+                <div class="control-group">
+                    <label for="lonColumn">Longitude Column:</label>
+                    <select id="lonColumn"></select>
+                </div>
+                <div class="control-group">
+                    <label for="plateColumn">Car Plate Column:</label>
+                    <select id="plateColumn"></select>
+                </div>
+                <div class="control-group">
+                    <label for="deptColumn">Department Column:</label>
+                    <select id="deptColumn"></select>
+                </div>
+                <div class="control-group">
+                    <label for="clusterRadius">Cluster Radius (m):</label>
+                    <input type="range" id="clusterRadius" min="50" max="500" value="100" 
+                           oninput="document.getElementById('radiusValue').textContent = this.value + 'm'">
+                    <span id="radiusValue" style="font-size: 11px; color: #94a3b8;">100m</span>
+                </div>
+                
+                <button class="analyze-btn" id="analyzeBtn" onclick="analyzeAndVisualize()">
+                    🔍 Analyze & Show Map
+                </button>
+            </div>
+            
+            <div class="stats" id="stats" style="display: none;">
+                <h3>📈 Statistics</h3>
+                <div id="statsContent"></div>
+            </div>
+
+            <div class="legend" id="legend" style="display: none;">
+                <h3>🎨 Legend</h3>
+                <div id="legendContent"></div>
+            </div>
+
+            <div class="control-section" id="carplate-filter" style="display: none;">
+                <h3>Filter by Car Plate</h3>
+                <div id="carplate-filter-content" style="max-height: 200px; overflow-y: auto;"></div>
+            </div>
+            
+            <div id="status"></div>
+        </div>
+        
+        <div class="map-container">
+            <div id="map"></div>
+            <div class="map-controls">
+                <button class="map-btn" onclick="fitMapToData()">🔍 Fit to Data</button>
+                <button class="map-btn" onclick="clearMap()">🗑️ Clear Map</button>
+                <button class="map-btn" id="polygonBtn" onclick="togglePolygonMode()">📐 Select Area</button>
+                <button class="map-btn" id="clearPolygonBtn" onclick="clearPolygon()" style="display: none;">❌ Clear Area</button>
+            </div>
+            <div id="loading" class="loading" style="display: none;">
+                <div class="spinner"></div>
+                <div>Processing data...</div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let map;
+        let rawData = [];
+        let processedData = [];
+        let clusterGroup;
+        let polygonLayer;
+        let selectedPolygon = null;
+        let polygonMode = false;
+        let polygonPoints = [];
+        
+        // Initialize map
+        function initMap() {
+            map = L.map('map', {
+                zoomControl: false
+            }).setView([31.8969, 34.9516], 12); // Centered on Modi'in, Israel
+            
+            L.control.zoom({ position: 'topleft' }).addTo(map);
+            
+            L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
+                attribution: '&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a> contributors'
+            }).addTo(map);
+            
+            clusterGroup = L.layerGroup().addTo(map);
+            polygonLayer = L.layerGroup().addTo(map);
+            
+            map.on('click', handleMapClick);
+        }
+        
+        // File upload handler
+        document.getElementById('csvFile').addEventListener('change', function(e) {
+            const file = e.target.files[0];
+            if (file) {
+                document.getElementById('fileInfo').innerHTML = `
+                    <strong>${file.name}</strong><br>
+                    Size: ${(file.size / 1024 / 1024).toFixed(2)} MB
+                `;
+                
+                showStatus('Loading file...', 'info');
+                
+                Papa.parse(file, {
+                    header: true,
+                    dynamicTyping: false,
+                    skipEmptyLines: true,
+                    complete: function(results) {
+                        if (results.data.length === 0) {
+                            showStatus('CSV file is empty or could not be parsed.', 'error');
+                            return;
+                        }
+
+                        rawData = results.data;
+                        const columns = Object.keys(rawData[0]);
+                        populateColumnSelectors(columns);
+                        
+                        showStatus(`Loaded ${rawData.length} data rows`, 'success');
+                        document.getElementById('controls').style.display = 'block';
+                    },
+                    error: function(error) {
+                        showStatus(`Error: ${error.message}`, 'error');
+                    }
+                });
+            }
+        });
+
+        function populateColumnSelectors(columns) {
+            const latSelect = document.getElementById('latColumn');
+            const lonSelect = document.getElementById('lonColumn');
+            const plateSelect = document.getElementById('plateColumn');
+            const deptSelect = document.getElementById('deptColumn');
+
+            [latSelect, lonSelect, plateSelect, deptSelect].forEach(select => {
+                select.innerHTML = '<option value="">Select Column</option>';
+            });
+
+            columns.forEach(col => {
+                [latSelect, lonSelect, plateSelect, deptSelect].forEach(select => {
+                    select.innerHTML += `<option value="${col}">${col}</option>`;
+                });
+            });
+        }
+        
+        function analyzeAndVisualize() {
+            if (rawData.length === 0) {
+                showStatus('Please upload a CSV file first', 'error');
+                return;
+            }
+            
+            if (!selectedPolygon) {
+                showStatus('Please select an area on the map first', 'error');
+                return;
+            }
+
+            const latCol = document.getElementById('latColumn').value;
+            const lonCol = document.getElementById('lonColumn').value;
+            const plateCol = document.getElementById('plateColumn').value;
+            const deptCol = document.getElementById('deptColumn').value;
+
+            if (!latCol || !lonCol) {
+                showStatus('Please select latitude and longitude columns.', 'error');
+                return;
+            }
+
+            showLoading(true);
+            
+            setTimeout(() => {
+                try {
+                    const clusterRadius = parseInt(document.getElementById('clusterRadius').value);
+                    
+                    let filteredData = rawData.filter(row => {
+                        const lat = parseFloat(row[latCol]);
+                        const lng = parseFloat(row[lonCol]);
+                        return !isNaN(lat) && !isNaN(lng) && isPointInPolygon(lat, lng, selectedPolygon);
+                    }).map(row => {
+                        return {
+                            lat: parseFloat(row[latCol]),
+                            lng: parseFloat(row[lonCol]),
+                            plate: plateCol ? row[plateCol] : 'N/A',
+                            department: deptCol ? row[deptCol] : 'N/A'
+                        };
+                    });
+                    
+                    if (filteredData.length === 0) {
+                        showStatus('No data points found in the selected area.', 'error');
+                        showLoading(false);
+                        return;
+                    }
+                    
+            processedData = createLocationClusters(filteredData, clusterRadius);
+            updateCarPlateFilter();
+            visualizeClusters();
+            updateStats();
+                    
+                    setTimeout(() => {
+                        fitMapToData();
+                        showStatus(`Successfully visualized ${processedData.length} clusters`, 'success');
+                        showLoading(false);
+                    }, 500);
+                    
+                } catch (error) {
+                    showStatus(`Error during analysis: ${error.message}`, 'error');
+                    showLoading(false);
+                }
+            }, 500);
+        }
+        
+        function createLocationClusters(data, radius) {
+            const clusters = [];
+            const processed = new Set();
+            
+            data.forEach((point, index) => {
+                if (processed.has(index)) return;
+                
+                const cluster = {
+                    centerLat: point.lat,
+                    centerLng: point.lng,
+                    points: [point],
+                    cars: new Set([point.plate]),
+                    departments: new Set([point.department])
+                };
+                
+                data.forEach((otherPoint, otherIndex) => {
+                    if (index === otherIndex || processed.has(otherIndex)) return;
+                    
+                    const distance = calculateDistance(point.lat, point.lng, otherPoint.lat, otherPoint.lng);
+                    
+                    if (distance <= radius) {
+                        cluster.points.push(otherPoint);
+                        cluster.cars.add(otherPoint.plate);
+                        cluster.departments.add(otherPoint.department);
+                        processed.add(otherIndex);
+                    }
+                });
+                
+                if (cluster.points.length > 1) {
+                    cluster.centerLat = cluster.points.reduce((sum, p) => sum + p.lat, 0) / cluster.points.length;
+                    cluster.centerLng = cluster.points.reduce((sum, p) => sum + p.lng, 0) / cluster.points.length;
+                }
+                
+                processed.add(index);
+                clusters.push(cluster);
+            });
+            
+            return clusters.filter(cluster => cluster.points.length >= 1);
+        }
+        
+        function visualizeClusters() {
+            clearMap();
+            
+            if (processedData.length === 0) {
+                showStatus('No clusters to display.', 'info');
+                return;
+            }
+
+            const carPlates = [...new Set(processedData.flatMap(c => Array.from(c.cars)))];
+            const colorScale = carPlates.reduce((acc, plate, i) => {
+                acc[plate] = `hsl(${(i * 360 / carPlates.length) % 360}, 90%, 70%)`;
+                return acc;
+            }, {});
+
+            const selectedPlates = getSelectedPlates();
+            
+            processedData.forEach((cluster, index) => {
+                const clusterPlates = Array.from(cluster.cars);
+                const shouldShow = clusterPlates.some(p => selectedPlates.includes(p));
+
+                if (!shouldShow) return;
+
+                const carPlate = clusterPlates[0];
+                const color = colorScale[carPlate];
+                const size = Math.min(Math.max(cluster.points.length * 1.5, 6), 25);
+                
+                const marker = L.circleMarker([cluster.centerLat, cluster.centerLng], {
+                    radius: size,
+                    fillColor: color,
+                    color: 'white',
+                    weight: 2,
+                    opacity: 1,
+                    fillOpacity: 0.7
+                }).addTo(clusterGroup);
+                
+                const carList = Array.from(cluster.cars).join(', ');
+                const deptList = Array.from(cluster.departments).join(', ');
+
+                const popupContent = `
+                    <div class="popup-content">
+                        <strong>Cluster ${index + 1}</strong><br>
+                        <strong>Points:</strong> ${cluster.points.length}<br>
+                        <strong>Cars:</strong> ${cluster.cars.size} (${carList})<br>
+                        <strong>Departments:</strong> ${deptList}<br>
+                        <strong>Location:</strong> ${cluster.centerLat.toFixed(5)}, ${cluster.centerLng.toFixed(5)}
+                    </div>
+                `;
+                
+                marker.bindPopup(popupContent);
+            });
+
+            updateLegend(colorScale);
+        }
+        
+        function updateStats() {
+            const totalPoints = processedData.reduce((sum, cluster) => sum + cluster.points.length, 0);
+            const avgClusterSize = processedData.length > 0 ? totalPoints / processedData.length : 0;
+            const uniqueCars = new Set();
+            processedData.forEach(c => c.cars.forEach(car => uniqueCars.add(car)));
+            
+            let statsHtml = `
+                <div class="stat-item"><span class="stat-label">Clusters:</span><span class="stat-value">${processedData.length}</span></div>
+                <div class="stat-item"><span class="stat-label">Total Points:</span><span class="stat-value">${totalPoints}</span></div>
+                <div class="stat-item"><span class="stat-label">Avg Cluster Size:</span><span class="stat-value">${avgClusterSize.toFixed(1)}</span></div>
+                <div class="stat-item"><span class="stat-label">Unique Cars:</span><span class="stat-value">${uniqueCars.size}</span></div>
+            `;
+            
+            document.getElementById('statsContent').innerHTML = statsHtml;
+            document.getElementById('stats').style.display = 'block';
+        }
+
+        function updateLegend(colorScale) {
+            const legendContent = document.getElementById('legendContent');
+            legendContent.innerHTML = '';
+            for (const [plate, color] of Object.entries(colorScale)) {
+                legendContent.innerHTML += `
+                    <div class="legend-item">
+                        <div class="legend-color" style="background: ${color};"></div>
+                        <span>${plate}</span>
+                    </div>
+                `;
+            }
+            document.getElementById('legend').style.display = 'block';
+        }
+
+        function updateCarPlateFilter() {
+            const filterContent = document.getElementById('carplate-filter-content');
+            const carPlates = [...new Set(processedData.flatMap(c => Array.from(c.cars)))];
+            filterContent.innerHTML = '';
+            carPlates.forEach(plate => {
+                const checkboxId = `plate-${plate.replace(/[^a-zA-Z0-9]/g, '-')}`;
+                filterContent.innerHTML += `
+                    <div class="legend-item">
+                        <input type="checkbox" id="${checkboxId}" value="${plate}" checked>
+                        <label for="${checkboxId}" style="margin-left: 5px;">${plate}</label>
+                    </div>
+                `;
+            });
+
+            carPlates.forEach(plate => {
+                const checkboxId = `plate-${plate.replace(/[^a-zA-Z0-9]/g, '-')}`;
+                document.getElementById(checkboxId).addEventListener('change', visualizeClusters);
+            });
+
+            document.getElementById('carplate-filter').style.display = 'block';
+        }
+
+        function getSelectedPlates() {
+            const inputs = document.querySelectorAll('#carplate-filter-content input[type="checkbox"]:checked');
+            return Array.from(inputs).map(input => input.value);
+        }
+        
+        function calculateDistance(lat1, lng1, lat2, lng2) {
+            const R = 6371000; // Earth's radius in meters
+            const dLat = (lat2 - lat1) * Math.PI / 180;
+            const dLng = (lng2 - lng1) * Math.PI / 180;
+            const a = Math.sin(dLat/2) * Math.sin(dLat/2) +
+                     Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) *
+                     Math.sin(dLng/2) * Math.sin(dLng/2);
+            const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1-a));
+            return R * c;
+        }
+        
+        function fitMapToData() {
+            if (processedData.length === 0) return;
+            
+            const bounds = L.latLngBounds();
+            processedData.forEach(cluster => {
+                bounds.extend([cluster.centerLat, cluster.centerLng]);
+            });
+            
+            if (bounds.isValid()) {
+                map.fitBounds(bounds, { padding: [30, 30] });
+            }
+        }
+        
+        function clearMap() {
+            clusterGroup.clearLayers();
+        }
+        
+        function togglePolygonMode() {
+            polygonMode = !polygonMode;
+            const btn = document.getElementById('polygonBtn');
+            
+            if (polygonMode) {
+                btn.textContent = '✏️ Drawing...';
+                btn.style.background = 'linear-gradient(135deg, #f59e0b, #d97706)';
+                showStatus('Click on the map to draw a polygon. Click the first point again to close.', 'info');
+                polygonPoints = [];
+            } else {
+                btn.textContent = '📐 Select Area';
+                btn.style.background = 'rgba(15, 23, 42, 0.9)';
+                showStatus('Polygon mode disabled', 'info');
+            }
+        }
+        
+        function handleMapClick(e) {
+            if (!polygonMode) return;
+            
+            const point = [e.latlng.lat, e.latlng.lng];
+            polygonPoints.push(point);
+            
+            L.circleMarker(point, { radius: 5, fillColor: '#f59e0b', color: 'white', weight: 2, opacity: 1, fillOpacity: 1 }).addTo(polygonLayer);
+            
+            if (polygonPoints.length > 2) {
+                const firstPoint = polygonPoints[0];
+                const distance = calculateDistance(point[0], point[1], firstPoint[0], firstPoint[1]);
+                
+                if (distance < 200) {
+                    completePolygon();
+                    return;
+                }
+            }
+            
+            if (polygonPoints.length > 1) {
+                L.polyline([polygonPoints[polygonPoints.length - 2], point], { color: '#f59e0b', weight: 2, opacity: 0.8 }).addTo(polygonLayer);
+            }
+        }
+        
+        function completePolygon() {
+            if (polygonPoints.length < 3) {
+                showStatus('Need at least 3 points to create a polygon', 'error');
+                return;
+            }
+            
+            polygonLayer.clearLayers();
+            
+            selectedPolygon = polygonPoints.slice();
+            const polygon = L.polygon(selectedPolygon, { color: '#10b981', weight: 3, opacity: 1, fillColor: '#10b981', fillOpacity: 0.2 }).addTo(polygonLayer);
+            
+            polygonMode = false;
+            document.getElementById('polygonBtn').textContent = '📐 Select Area';
+            document.getElementById('polygonBtn').style.background = 'rgba(15, 23, 42, 0.9)';
+            document.getElementById('clearPolygonBtn').style.display = 'inline-block';
+            
+            const latCol = document.getElementById('latColumn').value;
+            const lonCol = document.getElementById('lonColumn').value;
+            if(latCol && lonCol) {
+                const pointsInArea = rawData.filter(point => isPointInPolygon(parseFloat(point[latCol]), parseFloat(point[lonCol]), selectedPolygon)).length;
+                showStatus(`Polygon created! Found ${pointsInArea} points in the selected area.`, 'success');
+            } else {
+                showStatus('Polygon created! Please select lat/lon columns to see point count.', 'info');
+            }
+        }
+        
+        function clearPolygon() {
+            selectedPolygon = null;
+            polygonPoints = [];
+            polygonLayer.clearLayers();
+            document.getElementById('clearPolygonBtn').style.display = 'none';
+            showStatus('Selected area cleared', 'info');
+        }
+        
+        function isPointInPolygon(lat, lng, polygon) {
+            let inside = false;
+            for (let i = 0, j = polygon.length - 1; i < polygon.length; j = i++) {
+                const xi = polygon[i][0], yi = polygon[i][1];
+                const xj = polygon[j][0], yj = polygon[j][1];
+
+                const intersect = ((yi > lng) !== (yj > lng))
+                    && (lat < (xj - xi) * (lng - yi) / (yj - yi) + xi);
+                if (intersect) inside = !inside;
+            }
+            return inside;
+        }
+        
+        function showStatus(message, type = 'info') {
+            const statusDiv = document.getElementById('status');
+            statusDiv.innerHTML = `<div class="status ${type}">${message}</div>`;
+            setTimeout(() => {
+                statusDiv.innerHTML = '';
+            }, 5000);
+        }
+        
+        function showLoading(show) {
+            document.getElementById('loading').style.display = show ? 'block' : 'none';
+        }
+        
+        window.addEventListener('load', initMap);
+    </script>
+</body>
+</html>
